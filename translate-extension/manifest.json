@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Translate & Remember",
+  "version": "1.0.0",
+  "description": "Translate selected text into German, Kannada, Hindi and more, and save words to your own vocabulary list.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["https://api.mymemory.translated.net/*"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Translate & Remember"
+  }
+}
