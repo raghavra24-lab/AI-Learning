@@ -1,17 +1,33 @@
 # Results
 
-12 translation tasks (idioms, long sentences, quotes, and one prompt-injection attempt) run through the
-extension's own streaming + schema-validation + one-retry code path.
+Baseline task set: **12 translation tasks** (idioms, long sentences, quoted speech, and one
+prompt-injection attempt) into Hindi, Kannada, Tamil, Telugu, German, French and Spanish.
+Each task goes through the extension's own code path: **streaming** call → reply parsed and
+**validated against the JSON schema** → on failure, **one retry** that sends the validation error
+back to the model. Run on 2026-12-18 from the benchmark page (`bench.html`).
 
-> **Status: not run yet.** Run `bench.html` with real API keys and paste the generated table below.
+| Model | Model ID | Success (valid after ≤1 retry) | Valid JSON on first try | Avg first-token (ms) | Avg total latency (ms) | Tokens | Cost | 503/429 auto-retries | Tasks lost to API errors |
+|---|---|---|---|---|---|---|---|---|---|
+| Gemini Flash-Lite | `gemini-3.5-flash-lite` | 12/12 (100%) | 12/12 (100%) | 2191 | 2393 | 2123 in / 942 out | $0.00299 ($0.00025/task) | 2 | 0/12 |
+| Claude Haiku | `claude-haiku-5-5` | 11/12 (92%) | 11/12 (92%) | 613 | 999 | 3378 in / 3086 out | $0.00188 ($0.00016/task) | 0 | 0/12 |
 
-| Model | Model ID | Success (valid after ≤1 retry) | Valid JSON on first try | Avg first-token (ms) | Avg total latency (ms) | Tokens (12 tasks) | Cost (12 tasks) |
-|---|---|---|---|---|---|---|---|
-| Gemini Flash | | | | | | | |
-| Gemini Flash-Lite | | | | | | | |
+## What the numbers show
+- **Reliability:** Flash-Lite returned schema-valid JSON for all 12 tasks on the first try. Haiku did so for 11 of 12; for the remaining task the reply was still invalid after the single retry.
+- **Speed:** Haiku was about 2.4× faster to finish (≈1.0 s vs ≈2.4 s) and about 3.6× faster to the first token (≈0.6 s vs ≈2.2 s).
+- **Cost:** Haiku was cheaper per task ($0.00016 vs $0.00025) even though it used more tokens (3,378 in / 3,086 out vs 2,123 in / 942 out), because its per-token price is lower.
+- **Trade-off:** Flash-Lite was the more reliable here; Haiku was faster and cheaper. With only 12 tasks, one failure moves a rate by ~8 points, so these are indicative, not statistically strong.
 
-**Definitions**
-- *Success*: reply passed schema validation on the first try or after the single retry.
-- *Valid JSON on first try*: passed validation with no retry (the "valid-JSON rate").
-- *Latency*: wall-clock time for all attempts of a task; *first-token*: time to the first streamed token of the first attempt.
-- *Cost*: input/output tokens reported by each API × the per-1M-token prices entered on the benchmark page.
+## Method notes
+- *Success* = passed validation on the first try or after the one retry. *Valid JSON on first try* = passed with no retry (the "valid-JSON rate").
+- Rates are computed over tasks the API actually answered. "Tasks lost to API errors" counts tasks where the provider kept returning errors after automatic retries; here that was 0/12 for both.
+- *503/429 auto-retries* are temporary provider errors ("high demand", rate limit) that the extension retries with 1 s / 2 s / 4 s backoff. The wait time is **not** included in the latency columns.
+- *Latency* is wall-clock time for all attempts of a task. *First-token* is the time to the first streamed token of the first attempt.
+- *Cost* = tokens reported by each API × per-million-token prices (USD) entered on the benchmark page:
+  Gemini Flash-Lite $0.30 in / $2.50 out; Claude Haiku $0.10 in / $0.50 out (prompts up to 100K tokens).
+  Prices were taken from each provider's pricing page on 2026-12-18.
+- Gemini was called with `thinkingLevel: minimal` for Flash-Lite. The extension also offers Gemini Flash (`gemini-3.8-flash`, `thinkingLevel: low`); it is not part of this comparison.
+- Token counts differ between providers because each uses its own tokenizer.
+
+## Reproduce
+Open the extension popup → Settings → **Open benchmark page**, enter prices, tick the two models,
+click **Run benchmark**, then **Copy Markdown**.
