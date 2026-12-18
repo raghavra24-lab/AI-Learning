@@ -27,7 +27,7 @@ Select text on any page, click the extension, and get a translation from **Gemin
 
 ## Load it in Chrome
 1. Open `chrome://extensions` and turn on **Developer mode**
-2. **Load unpacked** → choose this `translate-extension` folder
+2. **Load unpacked** → choose this `extension` folder
 3. Open the popup → **Settings** → paste your Google AI (Gemini) key (and optionally an Anthropic key) → **Save settings**
 4. Select text on a page and click the icon
 
