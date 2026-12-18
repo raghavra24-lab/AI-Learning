@@ -1,0 +1,94 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="out">running…</pre>
+<script type="module">
+import { validate, extractJson, translateStructured } from "../llm.js";
+const out = []; let fails = 0;
+const t = (name, cond) => { out.push((cond ? "PASS " : "FAIL ") + name); if (!cond) fails++; };
+const good = { translation: "Guten Morgen", language: "German", pronunciation: "", example: "Guten Morgen!", confidence: 0.9 };
+
+// validate / extractJson
+t("valid object passes", validate(good) === null);
+t("missing field rejected", /example/.test(validate({ ...good, example: undefined })));
+t("confidence >1 rejected", /between 0 and 1/.test(validate({ ...good, confidence: 3 })));
+t("empty translation rejected", /empty/.test(validate({ ...good, translation: "  " })));
+t("array rejected", validate([]) !== null);
+t("fenced JSON extracted", extractJson("```json\n" + JSON.stringify(good) + "\n```").translation === "Guten Morgen");
+t("prose-wrapped JSON extracted", extractJson("Sure! " + JSON.stringify(good) + " done").language === "German");
+let threw = false; try { extractJson("no json here"); } catch { threw = true; }
+t("no-JSON throws", threw);
+
+// mock streaming fetch
+const enc = new TextEncoder();
+function sseResponse(lines) {
+  const body = new ReadableStream({ start(c) { for (const l of lines) c.enqueue(enc.encode(l + "\n\n")); c.close(); } });
+  return new Response(body, { status: 200 });
+}
+function claudeStream(text) {
+  const mid = Math.ceil(text.length / 2);
+  return sseResponse([
+    "event: message_start\ndata: " + JSON.stringify({ type: "message_start", message: { usage: { input_tokens: 50 } } }),
+    "data: " + JSON.stringify({ type: "content_block_delta", delta: { type: "text_delta", text: text.slice(0, mid) } }),
+    "data: " + JSON.stringify({ type: "content_block_delta", delta: { type: "text_delta", text: text.slice(mid) } }),
+    "data: " + JSON.stringify({ type: "message_delta", usage: { output_tokens: 30 } }),
+  ]);
+}
+function geminiStream(text) {
+  const mid = Math.ceil(text.length / 2);
+  const chunk = (s, u) => "data: " + JSON.stringify({ candidates: [{ content: { parts: [{ text: s }] } }], ...(u ? { usageMetadata: { promptTokenCount: 40, candidatesTokenCount: 25 } } : {}) });
+  return sseResponse([chunk(text.slice(0, mid)), chunk(text.slice(mid), true)]);
+}
+
+// 1) Claude: valid first try, streaming deltas seen
+{
+  let deltas = 0, sentBody;
+  globalThis.fetch = async (url, init) => { sentBody = JSON.parse(init.body); t("claude url", url.includes("api.anthropic.com")); t("claude stream flag", sentBody.stream === true); return claudeStream(JSON.stringify(good)); };
+  const r = await translateStructured({ provider: "claude", model: "m", key: "k", text: "Good morning", langName: "German", onDelta: () => deltas++ });
+  t("claude ok first try", r.ok && r.firstTry && r.attempts === 1);
+  t("claude streamed >=2 deltas", deltas >= 2);
+  t("claude tokens counted", r.inTok === 50 && r.outTok === 30);
+  t("claude ttft recorded", typeof r.ttft === "number");
+}
+// 2) Claude: invalid first, valid after retry; retry message contains the error
+{
+  let calls = 0, retryMsg = "";
+  globalThis.fetch = async (url, init) => {
+    calls++;
+    const b = JSON.parse(init.body);
+    if (calls === 1) return claudeStream(JSON.stringify({ translation: "x" }));
+    retryMsg = b.messages[b.messages.length - 1].content;
+    t("retry sends 3 messages (user, assistant, user)", b.messages.length === 3 && b.messages[1].role === "assistant");
+    return claudeStream(JSON.stringify(good));
+  };
+  const r = await translateStructured({ provider: "claude", model: "m", key: "k", text: "hi", langName: "German" });
+  t("retry recovers", r.ok && !r.firstTry && r.attempts === 2);
+  t("retry message includes validation error", /failed validation/.test(retryMsg) && /language/.test(retryMsg));
+  t("retry totals tokens across both calls", r.inTok === 100);
+}
+// 3) Gemini: fenced JSON handled, usage read, role mapping on retry
+{
+  let calls = 0;
+  globalThis.fetch = async (url, init) => {
+    calls++;
+    const b = JSON.parse(init.body);
+    t("gemini url + header", url.includes("generativelanguage.googleapis.com") && url.includes("alt=sse") && init.headers["x-goog-api-key"] === "k");
+    if (calls === 1) return geminiStream("not json at all");
+    t("gemini retry maps assistant->model", b.contents[1].role === "model");
+    return geminiStream("```json\n" + JSON.stringify(good) + "\n```");
+  };
+  const r = await translateStructured({ provider: "gemini", model: "gemini-x", key: "k", text: "hi", langName: "German" });
+  t("gemini recovers after retry", r.ok && r.attempts === 2);
+  t("gemini tokens counted", r.inTok === 80 && r.outTok === 50);
+}
+// 4) Both attempts invalid -> ok:false with error
+{
+  globalThis.fetch = async () => claudeStream(JSON.stringify({ nope: 1 }));
+  const r = await translateStructured({ provider: "claude", model: "m", key: "k", text: "hi", langName: "German" });
+  t("two failures -> ok:false", r.ok === false && r.attempts === 2 && !!r.error);
+}
+// 5) HTTP error surfaces
+{
+  globalThis.fetch = async () => new Response("bad key", { status: 401 });
+  let msg = ""; try { await translateStructured({ provider: "claude", model: "m", key: "k", text: "hi", langName: "German" }); } catch (e) { msg = e.message; }
+  t("HTTP 401 surfaces", /HTTP 401/.test(msg));
+}
+document.getElementById("out").textContent = out.join("\n") + "\n\n" + (fails ? fails + " FAILED" : "ALL PASSED");
+</script>

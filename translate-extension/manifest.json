@@ -1,10 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Translate & Remember",
-  "version": "1.0.0",
-  "description": "Translate selected text into German, Kannada, Hindi and more, and save words to your own vocabulary list.",
+  "version": "2.0.0",
+  "description": "Translate selected text with Claude Haiku or Gemini Flash (streaming, schema-validated JSON) and save words to your own vocabulary list.",
   "permissions": ["activeTab", "scripting", "storage"],
-  "host_permissions": ["https://api.mymemory.translated.net/*"],
+  "host_permissions": [
+    "https://api.anthropic.com/*",
+    "https://generativelanguage.googleapis.com/*"
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "Translate & Remember"

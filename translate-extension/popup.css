@@ -1,23 +1,32 @@
-body { width: 340px; margin: 0; padding: 14px; font: 14px system-ui, sans-serif; color: #1c1c1e; }
+body { width: 360px; margin: 0; padding: 14px; font: 14px system-ui, sans-serif; color: #1c1c1e; }
 h1 { font-size: 16px; margin: 0 0 10px; }
 h2 { font-size: 13px; margin: 16px 0 6px; display: flex; justify-content: space-between; align-items: center; }
 label { display: block; font-size: 12px; color: #666; margin: 8px 0 3px; }
-select, textarea { width: 100%; box-sizing: border-box; padding: 6px; font: inherit; border: 1px solid #ccc; border-radius: 6px; }
+select, textarea, input[type=text], input[type=password] { width: 100%; box-sizing: border-box; padding: 6px; font: inherit; border: 1px solid #ccc; border-radius: 6px; }
 textarea { resize: vertical; }
+.row { display: flex; gap: 8px; }
+.row > div { flex: 1; }
 button { margin-top: 8px; padding: 7px 12px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; font: inherit; cursor: pointer; }
 button.secondary { background: #059669; margin-top: 6px; }
 button.link { background: none; color: #b91c1c; padding: 0; margin: 0; font-size: 12px; }
+.stream { margin: 10px 0 0; padding: 8px; background: #0f172a; color: #a7f3d0; border-radius: 6px; font: 12px ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; max-height: 130px; overflow-y: auto; }
 .result { margin-top: 10px; padding: 10px; background: #f1f5f9; border-radius: 6px; }
-#translated { font-size: 16px; }
-.status { margin-top: 6px; font-size: 12px; color: #b91c1c; min-height: 14px; }
-ul { list-style: none; margin: 0; padding: 0; max-height: 160px; overflow-y: auto; }
+.big { font-size: 17px; }
+.muted { color: #666; font-size: 13px; margin-top: 3px; }
+.small { font-size: 11px; }
+.meta { margin-top: 6px; font-size: 11px; color: #475569; }
+.status { margin-top: 6px; font-size: 12px; color: #b91c1c; min-height: 14px; white-space: pre-wrap; }
+details { margin-top: 12px; font-size: 13px; }
+summary { cursor: pointer; color: #2563eb; }
+ul { list-style: none; margin: 0; padding: 0; max-height: 140px; overflow-y: auto; }
 li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid #eee; }
 li .src { color: #666; }
 li .del { cursor: pointer; color: #999; }
 @media (prefers-color-scheme: dark) {
   body { background: #1c1c1e; color: #f2f2f7; }
-  select, textarea { background: #2c2c2e; color: #f2f2f7; border-color: #444; }
+  select, textarea, input[type=text], input[type=password] { background: #2c2c2e; color: #f2f2f7; border-color: #444; }
   .result { background: #2c2c2e; }
+  .meta, .muted { color: #a1a1aa; }
   li { border-color: #333; }
   li .src, label { color: #aaa; }
 }

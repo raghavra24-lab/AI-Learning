@@ -1,0 +1,6 @@
+Hi, this is my Chrome extension for The School of AI course. It is called Translate and Remember.
+I select a sentence on any web page, click the extension, and it translates it. Here it is in German.
+I can switch the language, for example to Kannada, and translate again.
+If I like a word, I click Save to vocabulary. I will save a couple of them.
+The list stays saved even after I close the popup, so I can come back and review the words later.
+I built it as a Chrome extension with a free translation API, and the code is on my GitHub. Thanks for watching.

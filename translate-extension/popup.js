@@ -1,7 +1,25 @@
+import { LANGS, PROVIDERS, translateStructured } from "./llm.js";
+
 const $ = (id) => document.getElementById(id);
+const providerSel = $("provider");
 const langSel = $("lang");
 const source = $("source");
 let current = null; // { src, out, lang }
+let busy = false;
+
+for (const [code, name] of Object.entries(LANGS)) {
+  langSel.add(new Option(name, code));
+}
+
+async function getSettings() {
+  const s = await chrome.storage.local.get(["keys", "models", "provider", "lastLang"]);
+  return {
+    keys: s.keys || {},
+    models: { claude: PROVIDERS.claude.model, gemini: PROVIDERS.gemini.model, ...(s.models || {}) },
+    provider: s.provider || "claude",
+    lastLang: s.lastLang || "de",
+  };
+}
 
 // Pre-fill with whatever is selected on the active tab.
 async function loadSelection() {
@@ -11,7 +29,7 @@ async function loadSelection() {
       target: { tabId: tab.id },
       func: () => String(window.getSelection()),
     });
-    const text = (res && res.result || "").trim();
+    const text = ((res && res.result) || "").trim();
     if (text) {
       source.value = text.slice(0, 500);
       translate();
@@ -23,22 +41,61 @@ async function loadSelection() {
 
 async function translate() {
   const q = source.value.trim();
-  if (!q) return;
-  $("status").textContent = "Translating...";
+  if (!q || busy) return;
+  const s = await getSettings();
+  const provider = providerSel.value;
+  const key = (s.keys[provider] || "").trim();
+  const status = $("status");
   $("result").hidden = true;
-  const lang = langSel.value;
+  if (!key) {
+    status.textContent = `Add your ${PROVIDERS[provider].label} API key in Settings first.`;
+    $("settings").open = true;
+    return;
+  }
+
+  busy = true;
+  status.textContent = "";
+  const stream = $("stream");
+  stream.hidden = false;
+  stream.textContent = "";
+  $("translate").disabled = true;
+
   try {
-    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(q)}&langpair=en|${lang}`;
-    const data = await (await fetch(url)).json();
-    const out = data.responseData && data.responseData.translatedText;
-    if (!out) throw new Error("No translation returned");
-    current = { src: q, out, lang };
-    $("translated").textContent = out;
+    const r = await translateStructured({
+      provider,
+      model: s.models[provider],
+      key,
+      text: q,
+      langName: LANGS[langSel.value],
+      onDelta: (t) => { stream.textContent = t; stream.scrollTop = stream.scrollHeight; },
+      onRetry: (err) => {
+        status.style.color = "#b45309";
+        status.textContent = `Validation failed, retrying once: ${err}`;
+        stream.textContent = "";
+      },
+    });
+    if (!r.ok) {
+      status.style.color = "#b91c1c";
+      status.textContent = `Could not get valid JSON after retry: ${r.error}`;
+      return;
+    }
+    status.textContent = "";
+    $("translated").textContent = r.data.translation;
+    $("pron").textContent = r.data.pronunciation ? `Pronunciation: ${r.data.pronunciation}` : "";
+    $("example").textContent = r.data.example ? `Example: ${r.data.example}` : "";
+    $("meta").textContent =
+      `${PROVIDERS[provider].label} · ${r.attempts} attempt${r.attempts > 1 ? "s" : ""}` +
+      ` · first token ${Math.round(r.ttft)} ms · total ${Math.round(r.ms)} ms` +
+      ` · confidence ${r.data.confidence}`;
     $("result").hidden = false;
-    $("status").textContent = "";
-    chrome.storage.local.set({ lastLang: lang });
+    current = { src: q, out: r.data.translation, lang: langSel.value };
+    chrome.storage.local.set({ lastLang: langSel.value, provider });
   } catch (e) {
-    $("status").textContent = "Could not translate: " + e.message;
+    status.style.color = "#b91c1c";
+    status.textContent = "Request failed: " + e.message;
+  } finally {
+    busy = false;
+    $("translate").disabled = false;
   }
 }
 
@@ -52,15 +109,21 @@ async function renderVocab() {
   const ul = $("vocab");
   ul.textContent = "";
   if (!vocab.length) {
-    ul.innerHTML = '<li class="src">Nothing saved yet.</li>';
+    const li = document.createElement("li");
+    li.className = "src";
+    li.textContent = "Nothing saved yet.";
+    ul.appendChild(li);
     return;
   }
   vocab.forEach((v, i) => {
     const li = document.createElement("li");
     const text = document.createElement("span");
-    text.innerHTML = "<b></b> <span class='src'></span>";
-    text.querySelector("b").textContent = v.out;
-    text.querySelector(".src").textContent = `← ${v.src} (${v.lang})`;
+    const b = document.createElement("b");
+    b.textContent = v.out;
+    const src = document.createElement("span");
+    src.className = "src";
+    src.textContent = ` ← ${v.src} (${v.lang})`;
+    text.append(b, src);
     const del = document.createElement("span");
     del.className = "del";
     del.textContent = "✕";
@@ -81,17 +144,31 @@ $("save").onclick = async () => {
   const list = await getVocab();
   list.unshift(current);
   await chrome.storage.local.set({ vocab: list.slice(0, 200) });
-  $("status").textContent = "";
   renderVocab();
 };
 $("clear").onclick = async () => {
   await chrome.storage.local.set({ vocab: [] });
   renderVocab();
 };
+$("saveSettings").onclick = async () => {
+  const s = await getSettings();
+  s.keys.claude = $("claudeKey").value.trim();
+  s.keys.gemini = $("geminiKey").value.trim();
+  s.models.claude = $("claudeModel").value.trim() || PROVIDERS.claude.model;
+  s.models.gemini = $("geminiModel").value.trim() || PROVIDERS.gemini.model;
+  await chrome.storage.local.set({ keys: s.keys, models: s.models });
+  $("status").style.color = "#059669";
+  $("status").textContent = "Settings saved.";
+};
 
 (async () => {
-  const { lastLang } = await chrome.storage.local.get("lastLang");
-  if (lastLang) langSel.value = lastLang;
+  const s = await getSettings();
+  providerSel.value = s.provider;
+  langSel.value = s.lastLang;
+  $("claudeKey").value = s.keys.claude || "";
+  $("geminiKey").value = s.keys.gemini || "";
+  $("claudeModel").value = s.models.claude;
+  $("geminiModel").value = s.models.gemini;
   renderVocab();
   loadSelection();
 })();

@@ -7,31 +7,54 @@
 <body>
   <h1>Translate &amp; Remember</h1>
 
-  <label for="lang">Translate to</label>
-  <select id="lang">
-    <option value="de">German</option>
-    <option value="kn">Kannada</option>
-    <option value="hi">Hindi</option>
-    <option value="fr">French</option>
-    <option value="es">Spanish</option>
-    <option value="ta">Tamil</option>
-    <option value="te">Telugu</option>
-  </select>
+  <div class="row">
+    <div>
+      <label for="provider">Model</label>
+      <select id="provider">
+        <option value="claude">Claude Haiku</option>
+        <option value="gemini">Gemini Flash</option>
+      </select>
+    </div>
+    <div>
+      <label for="lang">Translate to</label>
+      <select id="lang"></select>
+    </div>
+  </div>
 
   <label for="source">Text (auto-filled from your selection)</label>
   <textarea id="source" rows="3" placeholder="Select text on the page, then open this popup, or type here"></textarea>
 
   <button id="translate">Translate</button>
 
+  <pre id="stream" class="stream" hidden></pre>
+
   <div id="result" class="result" hidden>
-    <div id="translated"></div>
+    <div id="translated" class="big"></div>
+    <div id="pron" class="muted"></div>
+    <div id="example" class="muted"></div>
+    <div id="meta" class="meta"></div>
     <button id="save" class="secondary">Save to vocabulary</button>
   </div>
   <div id="status" class="status"></div>
 
+  <details id="settings">
+    <summary>Settings (API keys &amp; models)</summary>
+    <label for="claudeKey">Anthropic API key</label>
+    <input id="claudeKey" type="password" placeholder="sk-ant-..." autocomplete="off">
+    <label for="claudeModel">Claude model ID</label>
+    <input id="claudeModel" type="text">
+    <label for="geminiKey">Google AI (Gemini) API key</label>
+    <input id="geminiKey" type="password" placeholder="AIza..." autocomplete="off">
+    <label for="geminiModel">Gemini model ID</label>
+    <input id="geminiModel" type="text">
+    <button id="saveSettings" class="secondary">Save settings</button>
+    <p class="muted small">Keys stay in this browser's local extension storage and are only sent to the model provider you pick.</p>
+    <a href="bench.html" target="_blank">Open benchmark page →</a>
+  </details>
+
   <h2>My vocabulary <button id="clear" class="link">clear all</button></h2>
   <ul id="vocab"></ul>
 
-  <script src="popup.js"></script>
+  <script type="module" src="popup.js"></script>
 </body>
 </html>

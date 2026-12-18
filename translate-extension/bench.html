@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Translate & Remember – benchmark</title>
+  <style>
+    body { font: 14px system-ui, sans-serif; max-width: 860px; margin: 24px auto; padding: 0 16px; }
+    h1 { font-size: 20px; }
+    fieldset { margin: 12px 0; border: 1px solid #ccc; border-radius: 8px; }
+    label { display: inline-block; margin: 4px 14px 4px 0; }
+    input[type=number] { width: 90px; }
+    button { padding: 8px 14px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; font: inherit; cursor: pointer; }
+    button:disabled { opacity: .5; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px; overflow-x: auto; white-space: pre-wrap; }
+    #log { max-height: 220px; overflow-y: auto; font-size: 12px; }
+    .muted { color: #666; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Benchmark: Claude Haiku vs Gemini Flash</h1>
+  <p class="muted">Runs the same 12 translation tasks through the extension's own streaming + schema-validated + retry code path. Keys come from the popup's Settings.</p>
+
+  <fieldset>
+    <legend>Prices (USD per 1M tokens) — fill in from each provider's pricing page</legend>
+    <div>
+      <strong>Claude Haiku</strong>
+      <label>input <input id="p_claude_in" type="number" step="0.01" min="0"></label>
+      <label>output <input id="p_claude_out" type="number" step="0.01" min="0"></label>
+    </div>
+    <div>
+      <strong>Gemini Flash</strong>
+      <label>input <input id="p_gemini_in" type="number" step="0.01" min="0"></label>
+      <label>output <input id="p_gemini_out" type="number" step="0.01" min="0"></label>
+    </div>
+  </fieldset>
+
+  <button id="run">Run benchmark (24 calls)</button>
+  <span id="state" class="muted"></span>
+  <pre id="log" hidden></pre>
+
+  <h2>Results table (Markdown)</h2>
+  <pre id="table">Run the benchmark to see results.</pre>
+  <button id="copy" disabled>Copy Markdown</button>
+
+  <script type="module" src="bench.js"></script>
+</body>
+</html>

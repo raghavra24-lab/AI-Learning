@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440" viewBox="0 0 2560 1440">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f172a"/><stop offset="1" stop-color="#4c1d95"/></linearGradient>
+<linearGradient id="n" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>
+<rect width="2560" height="1440" fill="url(#g)"/>
+<g stroke="url(#n)" stroke-width="4" opacity=".55">
+<polyline points="0,300 300,420 560,260 900,380 1180,220" fill="none"/><polyline points="1380,1180 1700,1040 2000,1160 2300,1000 2560,1100" fill="none"/>
+<polyline points="2000,260 2250,380 2560,240" fill="none"/><polyline points="0,1120 260,1020 520,1140" fill="none"/>
+</g>
+<g fill="url(#n)" opacity=".8"><circle cx="300" cy="420" r="14"/><circle cx="560" cy="260" r="14"/><circle cx="900" cy="380" r="14"/><circle cx="1700" cy="1040" r="14"/><circle cx="2000" cy="1160" r="14"/><circle cx="2250" cy="380" r="14"/><circle cx="260" cy="1020" r="14"/></g>
+<text x="1280" y="680" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="190" font-weight="700" fill="#fff">AI Learning Lab</text>
+<text x="1280" y="800" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="68" fill="#c4b5fd">Learning AI by building</text>
+</svg>
