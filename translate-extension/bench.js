@@ -40,7 +40,7 @@ async function runVariant(id, s) {
   for (const [text, lang] of TASKS) {
     try {
       const r = await translateStructured({
-        provider: v.api, model: s.models[id], key: s.keys[v.api],
+        provider: v.api, thinking: v.thinking, model: s.models[id], key: s.keys[v.api],
         text, langName: LANGS[lang],
       });
       rows.push({ ok: r.ok, firstTry: r.firstTry, ms: r.ms, ttft: r.ttft, inTok: r.inTok, outTok: r.outTok, attempts: r.attempts, netRetries: r.netRetries, apiError: false });

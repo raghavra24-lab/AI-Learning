@@ -66,6 +66,7 @@ async function translate() {
   try {
     const r = await translateStructured({
       provider: variant.api,
+      thinking: variant.thinking,
       model: s.models[provider],
       key,
       text: q,

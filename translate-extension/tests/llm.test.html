@@ -108,5 +108,15 @@ function geminiStream(text) {
   try { await translateStructured({ provider: "claude", model: "m", key: "k", text: "hi", langName: "German" }); } catch {}
   t("401 is NOT retried", calls === 1);
 }
+// 7) Gemini thinking level + output headroom are sent; omitted when not requested
+{
+  let body;
+  globalThis.fetch = async (url, init) => { body = JSON.parse(init.body); return geminiStream(JSON.stringify(good)); };
+  await translateStructured({ provider: "gemini", model: "m", key: "k", text: "hi", langName: "German", thinking: "low" });
+  t("gemini sends thinkingLevel", body.generationConfig.thinkingConfig.thinkingLevel === "low");
+  t("gemini maxOutputTokens leaves thinking headroom", body.generationConfig.maxOutputTokens >= 1500);
+  await translateStructured({ provider: "gemini", model: "m", key: "k", text: "hi", langName: "German" });
+  t("no thinkingConfig when not requested", body.generationConfig.thinkingConfig === undefined);
+}
 document.getElementById("out").textContent = out.join("\n") + "\n\n" + (fails ? fails + " FAILED" : "ALL PASSED");
 </script>

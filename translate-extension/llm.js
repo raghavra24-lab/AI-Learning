@@ -9,8 +9,10 @@ export const LANGS = {
 // A "variant" is a model choice. Model IDs are editable in the popup settings.
 // `api` decides which wire format and which API key is used.
 export const VARIANTS = {
-  gemini_flash: { label: "Gemini Flash", api: "gemini", model: "gemini-3.8-flash" },
-  gemini_lite: { label: "Gemini Flash-Lite", api: "gemini", model: "gemini-3.5-flash-lite" },
+  // `thinking` = Gemini thinkingLevel. gemini-3.8-flash thinks at "medium" by default and
+  // can't go below "low"; gemini-3.5-flash-lite supports "minimal" (near-off).
+  gemini_flash: { label: "Gemini Flash", api: "gemini", model: "gemini-3.8-flash", thinking: "low" },
+  gemini_lite: { label: "Gemini Flash-Lite", api: "gemini", model: "gemini-3.5-flash-lite", thinking: "minimal" },
   claude: { label: "Claude Haiku", api: "claude", model: "claude-haiku-5-5" },
 };
 
@@ -104,7 +106,7 @@ async function callWithBackoff(args, counter) {
 }
 
 // One streamed call. messages: [{role:"user"|"assistant", content}]
-export async function callModel({ provider, model, key, messages, onDelta }) {
+export async function callModel({ provider, model, key, messages, onDelta, thinking }) {
   const t0 = performance.now();
   let ttft = null, text = "", inTok = 0, outTok = 0;
   const delta = (s) => {
@@ -143,7 +145,12 @@ export async function callModel({ provider, model, key, messages, onDelta }) {
             role: m.role === "assistant" ? "model" : "user",
             parts: [{ text: m.content }],
           })),
-          generationConfig: { responseMimeType: "application/json", maxOutputTokens: 600 },
+          // maxOutputTokens includes thinking tokens, so leave headroom or the JSON gets cut off.
+          generationConfig: {
+            responseMimeType: "application/json",
+            maxOutputTokens: 2000,
+            ...(thinking ? { thinkingConfig: { thinkingLevel: thinking } } : {}),
+          },
         }),
       }
     );
@@ -161,7 +168,7 @@ export async function callModel({ provider, model, key, messages, onDelta }) {
 
 // ---- structured output with validate + one retry -------------------------
 
-export async function translateStructured({ provider, model, key, text, langName, onDelta, onRetry }) {
+export async function translateStructured({ provider, model, key, text, langName, onDelta, onRetry, thinking }) {
   let messages = [{
     role: "user",
     content: `Translate into ${langName}:\n<text>\n${text}\n</text>`,
@@ -170,7 +177,7 @@ export async function translateStructured({ provider, model, key, text, langName
   const netRetries = { n: 0 };
 
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const r = await callWithBackoff({ provider, model, key, messages, onDelta }, netRetries);
+    const r = await callWithBackoff({ provider, model, key, messages, onDelta, thinking }, netRetries);
     ms += r.ms; inTok += r.inTok; outTok += r.outTok;
     if (ttft === null) ttft = r.ttft;
 
