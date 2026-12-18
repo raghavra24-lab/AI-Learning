@@ -1,4 +1,4 @@
-import { LANGS, PROVIDERS, translateStructured } from "./llm.js";
+import { LANGS, VARIANTS, translateStructured } from "./llm.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -20,10 +20,9 @@ const TASKS = [
 
 async function settings() {
   const s = await chrome.storage.local.get(["keys", "models"]);
-  return {
-    keys: s.keys || {},
-    models: { claude: PROVIDERS.claude.model, gemini: PROVIDERS.gemini.model, ...(s.models || {}) },
-  };
+  const models = {};
+  for (const [id, v] of Object.entries(VARIANTS)) models[id] = (s.models && s.models[id]) || v.model;
+  return { keys: s.keys || {}, models };
 }
 
 const log = (m) => {
@@ -35,36 +34,37 @@ const log = (m) => {
 
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 
-async function runProvider(provider, s) {
+async function runVariant(id, s) {
+  const v = VARIANTS[id];
   const rows = [];
   for (const [text, lang] of TASKS) {
     try {
       const r = await translateStructured({
-        provider, model: s.models[provider], key: s.keys[provider],
+        provider: v.api, model: s.models[id], key: s.keys[v.api],
         text, langName: LANGS[lang],
       });
       rows.push({ ok: r.ok, firstTry: r.firstTry, ms: r.ms, ttft: r.ttft, inTok: r.inTok, outTok: r.outTok, attempts: r.attempts });
-      log(`${PROVIDERS[provider].label} [${lang}] ${r.ok ? "ok" : "FAIL"} (${r.attempts} attempt, ${Math.round(r.ms)} ms)`);
+      log(`${v.label} [${lang}] ${r.ok ? "ok" : "FAIL"} (${r.attempts} attempt, ${Math.round(r.ms)} ms)`);
     } catch (e) {
       rows.push({ ok: false, firstTry: false, ms: 0, ttft: 0, inTok: 0, outTok: 0, attempts: 0, error: e.message });
-      log(`${PROVIDERS[provider].label} [${lang}] ERROR ${e.message}`);
+      log(`${v.label} [${lang}] ERROR ${e.message}`);
     }
   }
   return rows;
 }
 
-function summarise(provider, model, rows) {
+function summarise(id, model, rows) {
   const n = rows.length;
   const okRows = rows.filter((r) => r.ok);
-  const pin = parseFloat($(`p_${provider}_in`).value);
-  const pout = parseFloat($(`p_${provider}_out`).value);
+  const pin = parseFloat($(`p_${id}_in`).value);
+  const pout = parseFloat($(`p_${id}_out`).value);
   const inTok = rows.reduce((a, r) => a + r.inTok, 0);
   const outTok = rows.reduce((a, r) => a + r.outTok, 0);
   const cost = Number.isFinite(pin) && Number.isFinite(pout)
     ? (inTok * pin + outTok * pout) / 1e6
     : null;
   return {
-    label: PROVIDERS[provider].label,
+    label: VARIANTS[id].label,
     model,
     success: `${okRows.length}/${n} (${Math.round((okRows.length / n) * 100)}%)`,
     validFirst: `${rows.filter((r) => r.firstTry && r.ok).length}/${n} (${Math.round((rows.filter((r) => r.firstTry && r.ok).length / n) * 100)}%)`,
@@ -86,7 +86,12 @@ function markdown(sums) {
 
 $("run").onclick = async () => {
   const s = await settings();
-  const missing = ["claude", "gemini"].filter((p) => !(s.keys[p] || "").trim());
+  const chosen = Object.keys(VARIANTS).filter((id) => $("use_" + id).checked);
+  if (chosen.length < 2) {
+    $("state").textContent = "Tick at least two models to compare.";
+    return;
+  }
+  const missing = [...new Set(chosen.map((id) => VARIANTS[id].api))].filter((api) => !(s.keys[api] || "").trim());
   if (missing.length) {
     $("state").textContent = `Missing API key for: ${missing.join(", ")}. Add it in the popup's Settings.`;
     return;
@@ -95,9 +100,9 @@ $("run").onclick = async () => {
   $("log").textContent = "";
   $("state").textContent = "Running…";
   const sums = [];
-  for (const p of ["claude", "gemini"]) {
-    const rows = await runProvider(p, s);
-    sums.push(summarise(p, s.models[p], rows));
+  for (const id of chosen) {
+    const rows = await runVariant(id, s);
+    sums.push(summarise(id, s.models[id], rows));
   }
   $("table").textContent = markdown(sums);
   $("copy").disabled = false;

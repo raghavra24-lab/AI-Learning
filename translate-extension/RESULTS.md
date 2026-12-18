@@ -7,8 +7,8 @@ extension's own streaming + schema-validation + one-retry code path.
 
 | Model | Model ID | Success (valid after ≤1 retry) | Valid JSON on first try | Avg first-token (ms) | Avg total latency (ms) | Tokens (12 tasks) | Cost (12 tasks) |
 |---|---|---|---|---|---|---|---|
-| Claude Haiku | | | | | | | |
 | Gemini Flash | | | | | | | |
+| Gemini Flash-Lite | | | | | | | |
 
 **Definitions**
 - *Success*: reply passed schema validation on the first try or after the single retry.

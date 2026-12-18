@@ -1,4 +1,4 @@
-import { LANGS, PROVIDERS, translateStructured } from "./llm.js";
+import { LANGS, VARIANTS, translateStructured } from "./llm.js";
 
 const $ = (id) => document.getElementById(id);
 const providerSel = $("provider");
@@ -13,10 +13,12 @@ for (const [code, name] of Object.entries(LANGS)) {
 
 async function getSettings() {
   const s = await chrome.storage.local.get(["keys", "models", "provider", "lastLang"]);
+  const models = {};
+  for (const [id, v] of Object.entries(VARIANTS)) models[id] = (s.models && s.models[id]) || v.model;
   return {
-    keys: s.keys || {},
-    models: { claude: PROVIDERS.claude.model, gemini: PROVIDERS.gemini.model, ...(s.models || {}) },
-    provider: s.provider || "claude",
+    keys: s.keys || {},            // keyed by api: "gemini" | "claude"
+    models,                        // keyed by variant id
+    provider: VARIANTS[s.provider] ? s.provider : "gemini_flash",
     lastLang: s.lastLang || "de",
   };
 }
@@ -44,11 +46,12 @@ async function translate() {
   if (!q || busy) return;
   const s = await getSettings();
   const provider = providerSel.value;
-  const key = (s.keys[provider] || "").trim();
+  const variant = VARIANTS[provider];
+  const key = (s.keys[variant.api] || "").trim();
   const status = $("status");
   $("result").hidden = true;
   if (!key) {
-    status.textContent = `Add your ${PROVIDERS[provider].label} API key in Settings first.`;
+    status.textContent = `Add your ${variant.api === "claude" ? "Anthropic" : "Google AI (Gemini)"} API key in Settings first.`;
     $("settings").open = true;
     return;
   }
@@ -62,7 +65,7 @@ async function translate() {
 
   try {
     const r = await translateStructured({
-      provider,
+      provider: variant.api,
       model: s.models[provider],
       key,
       text: q,
@@ -84,7 +87,7 @@ async function translate() {
     $("pron").textContent = r.data.pronunciation ? `Pronunciation: ${r.data.pronunciation}` : "";
     $("example").textContent = r.data.example ? `Example: ${r.data.example}` : "";
     $("meta").textContent =
-      `${PROVIDERS[provider].label} · ${r.attempts} attempt${r.attempts > 1 ? "s" : ""}` +
+      `${variant.label} · ${r.attempts} attempt${r.attempts > 1 ? "s" : ""}` +
       ` · first token ${Math.round(r.ttft)} ms · total ${Math.round(r.ms)} ms` +
       ` · confidence ${r.data.confidence}`;
     $("result").hidden = false;
@@ -152,10 +155,9 @@ $("clear").onclick = async () => {
 };
 $("saveSettings").onclick = async () => {
   const s = await getSettings();
-  s.keys.claude = $("claudeKey").value.trim();
   s.keys.gemini = $("geminiKey").value.trim();
-  s.models.claude = $("claudeModel").value.trim() || PROVIDERS.claude.model;
-  s.models.gemini = $("geminiModel").value.trim() || PROVIDERS.gemini.model;
+  s.keys.claude = $("claudeKey").value.trim();
+  for (const [id, v] of Object.entries(VARIANTS)) s.models[id] = $("m_" + id).value.trim() || v.model;
   await chrome.storage.local.set({ keys: s.keys, models: s.models });
   $("status").style.color = "#059669";
   $("status").textContent = "Settings saved.";
@@ -165,10 +167,9 @@ $("saveSettings").onclick = async () => {
   const s = await getSettings();
   providerSel.value = s.provider;
   langSel.value = s.lastLang;
-  $("claudeKey").value = s.keys.claude || "";
   $("geminiKey").value = s.keys.gemini || "";
-  $("claudeModel").value = s.models.claude;
-  $("geminiModel").value = s.models.gemini;
+  $("claudeKey").value = s.keys.claude || "";
+  for (const id of Object.keys(VARIANTS)) $("m_" + id).value = s.models[id];
   renderVocab();
   loadSelection();
 })();

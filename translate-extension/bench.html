@@ -17,24 +17,29 @@
   </style>
 </head>
 <body>
-  <h1>Benchmark: Claude Haiku vs Gemini Flash</h1>
+  <h1>Benchmark: Gemini Flash vs Gemini Flash-Lite (+ optional Claude Haiku)</h1>
   <p class="muted">Runs the same 12 translation tasks through the extension's own streaming + schema-validated + retry code path. Keys come from the popup's Settings.</p>
 
   <fieldset>
-    <legend>Prices (USD per 1M tokens) — fill in from each provider's pricing page</legend>
+    <legend>Models to run, and price (USD per 1M tokens — fill in from the provider's pricing page)</legend>
     <div>
-      <strong>Claude Haiku</strong>
-      <label>input <input id="p_claude_in" type="number" step="0.01" min="0"></label>
-      <label>output <input id="p_claude_out" type="number" step="0.01" min="0"></label>
+      <label><input type="checkbox" id="use_gemini_flash" checked> <strong>Gemini Flash</strong></label>
+      <label>input <input id="p_gemini_flash_in" type="number" step="0.001" min="0"></label>
+      <label>output <input id="p_gemini_flash_out" type="number" step="0.001" min="0"></label>
     </div>
     <div>
-      <strong>Gemini Flash</strong>
-      <label>input <input id="p_gemini_in" type="number" step="0.01" min="0"></label>
-      <label>output <input id="p_gemini_out" type="number" step="0.01" min="0"></label>
+      <label><input type="checkbox" id="use_gemini_lite" checked> <strong>Gemini Flash-Lite</strong></label>
+      <label>input <input id="p_gemini_lite_in" type="number" step="0.001" min="0"></label>
+      <label>output <input id="p_gemini_lite_out" type="number" step="0.001" min="0"></label>
+    </div>
+    <div>
+      <label><input type="checkbox" id="use_claude"> <strong>Claude Haiku</strong> (needs Anthropic key)</label>
+      <label>input <input id="p_claude_in" type="number" step="0.001" min="0"></label>
+      <label>output <input id="p_claude_out" type="number" step="0.001" min="0"></label>
     </div>
   </fieldset>
 
-  <button id="run">Run benchmark (24 calls)</button>
+  <button id="run">Run benchmark</button>
   <span id="state" class="muted"></span>
   <pre id="log" hidden></pre>
 

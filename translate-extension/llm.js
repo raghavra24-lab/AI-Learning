@@ -6,10 +6,12 @@ export const LANGS = {
   es: "Spanish", ta: "Tamil", te: "Telugu",
 };
 
-// Model IDs are editable in the popup settings, in case a newer ID is needed.
-export const PROVIDERS = {
-  claude: { label: "Claude Haiku", model: "claude-haiku-5-5" },
-  gemini: { label: "Gemini Flash", model: "gemini-2.5-flash" },
+// A "variant" is a model choice. Model IDs are editable in the popup settings.
+// `api` decides which wire format and which API key is used.
+export const VARIANTS = {
+  gemini_flash: { label: "Gemini Flash", api: "gemini", model: "gemini-3.8-flash" },
+  gemini_lite: { label: "Gemini Flash-Lite", api: "gemini", model: "gemini-3.5-flash-lite" },
+  claude: { label: "Claude Haiku", api: "claude", model: "claude-haiku-5-5" },
 };
 
 export const SCHEMA_TEXT = `{

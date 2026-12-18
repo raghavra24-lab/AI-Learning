@@ -11,8 +11,9 @@
     <div>
       <label for="provider">Model</label>
       <select id="provider">
+        <option value="gemini_flash">Gemini Flash</option>
+        <option value="gemini_lite">Gemini Flash-Lite</option>
         <option value="claude">Claude Haiku</option>
-        <option value="gemini">Gemini Flash</option>
       </select>
     </div>
     <div>
@@ -39,14 +40,16 @@
 
   <details id="settings">
     <summary>Settings (API keys &amp; models)</summary>
-    <label for="claudeKey">Anthropic API key</label>
-    <input id="claudeKey" type="password" placeholder="sk-ant-..." autocomplete="off">
-    <label for="claudeModel">Claude model ID</label>
-    <input id="claudeModel" type="text">
     <label for="geminiKey">Google AI (Gemini) API key</label>
     <input id="geminiKey" type="password" placeholder="AIza..." autocomplete="off">
-    <label for="geminiModel">Gemini model ID</label>
-    <input id="geminiModel" type="text">
+    <label for="m_gemini_flash">Gemini Flash model ID</label>
+    <input id="m_gemini_flash" type="text">
+    <label for="m_gemini_lite">Gemini Flash-Lite model ID</label>
+    <input id="m_gemini_lite" type="text">
+    <label for="claudeKey">Anthropic API key (optional)</label>
+    <input id="claudeKey" type="password" placeholder="sk-ant-..." autocomplete="off">
+    <label for="m_claude">Claude model ID</label>
+    <input id="m_claude" type="text">
     <button id="saveSettings" class="secondary">Save settings</button>
     <p class="muted small">Keys stay in this browser's local extension storage and are only sent to the model provider you pick.</p>
     <a href="bench.html" target="_blank">Open benchmark page →</a>
