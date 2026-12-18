@@ -5,3 +5,7 @@ venv/
 __pycache__/
 node_modules/
 .ipynb_checkpoints/
+
+# screen recordings / videos
+*.mov
+*.mp4
