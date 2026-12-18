@@ -1,6 +1,6 @@
 <!DOCTYPE html><meta charset="utf-8"><pre id="out">running…</pre>
 <script type="module">
-import { validate, extractJson, translateStructured } from "../llm.js";
+import { validate, extractJson, translateStructured, config } from "../llm.js";
 const out = []; let fails = 0;
 const t = (name, cond) => { out.push((cond ? "PASS " : "FAIL ") + name); if (!cond) fails++; };
 const good = { translation: "Guten Morgen", language: "German", pronunciation: "", example: "Guten Morgen!", confidence: 0.9 };
@@ -89,6 +89,24 @@ function geminiStream(text) {
   globalThis.fetch = async () => new Response("bad key", { status: 401 });
   let msg = ""; try { await translateStructured({ provider: "claude", model: "m", key: "k", text: "hi", langName: "German" }); } catch (e) { msg = e.message; }
   t("HTTP 401 surfaces", /HTTP 401/.test(msg));
+}
+// 6) Transient 503s are retried with backoff (separate from validation retry)
+{
+  config.backoffMs = [5, 5, 5];
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return calls < 3 ? new Response("overloaded", { status: 503 }) : geminiStream(JSON.stringify(good)); };
+  const r = await translateStructured({ provider: "gemini", model: "m", key: "k", text: "hi", langName: "German" });
+  t("503 x2 then success -> ok", r.ok && r.firstTry && r.netRetries === 2 && calls === 3);
+
+  calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response("overloaded", { status: 503 }); };
+  let status = 0; try { await translateStructured({ provider: "gemini", model: "m", key: "k", text: "hi", langName: "German" }); } catch (e) { status = e.status; }
+  t("persistent 503 gives up after 3 retries (4 calls)", status === 503 && calls === 4);
+
+  calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response("bad key", { status: 401 }); };
+  try { await translateStructured({ provider: "claude", model: "m", key: "k", text: "hi", langName: "German" }); } catch {}
+  t("401 is NOT retried", calls === 1);
 }
 document.getElementById("out").textContent = out.join("\n") + "\n\n" + (fails ? fails + " FAILED" : "ALL PASSED");
 </script>

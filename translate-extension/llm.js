@@ -80,7 +80,27 @@ async function* sse(resp) {
 async function httpError(r) {
   let body = "";
   try { body = (await r.text()).slice(0, 300); } catch {}
-  return new Error(`HTTP ${r.status}: ${body}`);
+  const e = new Error(`HTTP ${r.status}: ${body}`);
+  e.status = r.status;
+  return e;
+}
+
+// Temporary provider problems (overload / rate limit) are retried with backoff.
+// This is separate from the one *validation* retry in translateStructured().
+export const config = { backoffMs: [1000, 2000, 4000] };
+const TRANSIENT = new Set([429, 500, 502, 503, 504, 529]);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function callWithBackoff(args, counter) {
+  for (let i = 0; ; i++) {
+    try {
+      return await callModel(args);
+    } catch (e) {
+      if (!TRANSIENT.has(e.status) || i >= config.backoffMs.length) throw e;
+      counter.n++;
+      await sleep(config.backoffMs[i]);
+    }
+  }
 }
 
 // One streamed call. messages: [{role:"user"|"assistant", content}]
@@ -147,9 +167,10 @@ export async function translateStructured({ provider, model, key, text, langName
     content: `Translate into ${langName}:\n<text>\n${text}\n</text>`,
   }];
   let ms = 0, inTok = 0, outTok = 0, ttft = null, lastErr = "";
+  const netRetries = { n: 0 };
 
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const r = await callModel({ provider, model, key, messages, onDelta });
+    const r = await callWithBackoff({ provider, model, key, messages, onDelta }, netRetries);
     ms += r.ms; inTok += r.inTok; outTok += r.outTok;
     if (ttft === null) ttft = r.ttft;
 
@@ -160,7 +181,7 @@ export async function translateStructured({ provider, model, key, text, langName
     } catch (e) {
       err = `Reply was not valid JSON: ${e.message}`;
     }
-    const stats = { attempts: attempt, firstTry: attempt === 1, ms, ttft, inTok, outTok };
+    const stats = { attempts: attempt, firstTry: attempt === 1, ms, ttft, inTok, outTok, netRetries: netRetries.n };
     if (!err) return { ok: true, data, ...stats };
 
     lastErr = err;

@@ -43,10 +43,10 @@ async function runVariant(id, s) {
         provider: v.api, model: s.models[id], key: s.keys[v.api],
         text, langName: LANGS[lang],
       });
-      rows.push({ ok: r.ok, firstTry: r.firstTry, ms: r.ms, ttft: r.ttft, inTok: r.inTok, outTok: r.outTok, attempts: r.attempts });
-      log(`${v.label} [${lang}] ${r.ok ? "ok" : "FAIL"} (${r.attempts} attempt, ${Math.round(r.ms)} ms)`);
+      rows.push({ ok: r.ok, firstTry: r.firstTry, ms: r.ms, ttft: r.ttft, inTok: r.inTok, outTok: r.outTok, attempts: r.attempts, netRetries: r.netRetries, apiError: false });
+      log(`${v.label} [${lang}] ${r.ok ? "ok" : "FAIL"} (${r.attempts} attempt, ${Math.round(r.ms)} ms${r.netRetries ? ", " + r.netRetries + " API retries" : ""})`);
     } catch (e) {
-      rows.push({ ok: false, firstTry: false, ms: 0, ttft: 0, inTok: 0, outTok: 0, attempts: 0, error: e.message });
+      rows.push({ ok: false, firstTry: false, ms: 0, ttft: 0, inTok: 0, outTok: 0, attempts: 0, netRetries: 0, apiError: true, error: e.message });
       log(`${v.label} [${lang}] ERROR ${e.message}`);
     }
   }
@@ -55,7 +55,10 @@ async function runVariant(id, s) {
 
 function summarise(id, model, rows) {
   const n = rows.length;
+  const answered = rows.filter((r) => !r.apiError);   // the API actually returned something
   const okRows = rows.filter((r) => r.ok);
+  const firstOk = rows.filter((r) => r.ok && r.firstTry);
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   const pin = parseFloat($(`p_${id}_in`).value);
   const pout = parseFloat($(`p_${id}_out`).value);
   const inTok = rows.reduce((a, r) => a + r.inTok, 0);
@@ -66,21 +69,23 @@ function summarise(id, model, rows) {
   return {
     label: VARIANTS[id].label,
     model,
-    success: `${okRows.length}/${n} (${Math.round((okRows.length / n) * 100)}%)`,
-    validFirst: `${rows.filter((r) => r.firstTry && r.ok).length}/${n} (${Math.round((rows.filter((r) => r.firstTry && r.ok).length / n) * 100)}%)`,
+    success: `${okRows.length}/${answered.length} (${pct(okRows.length, answered.length)}%)`,
+    validFirst: `${firstOk.length}/${answered.length} (${pct(firstOk.length, answered.length)}%)`,
     ttft: Math.round(avg(okRows.map((r) => r.ttft))),
     latency: Math.round(avg(okRows.map((r) => r.ms))),
     tokens: `${inTok} in / ${outTok} out`,
-    cost: cost === null ? "n/a (enter prices)" : `$${cost.toFixed(5)} ($${(cost / n).toFixed(5)}/task)`,
+    cost: cost === null ? "n/a (enter prices)" : `$${cost.toFixed(5)} ($${(cost / Math.max(answered.length, 1)).toFixed(5)}/task)`,
+    apiRetries: rows.reduce((a, r) => a + (r.netRetries || 0), 0),
+    apiErrors: `${n - answered.length}/${n}`,
   };
 }
 
 function markdown(sums) {
   const head =
-    "| Model | Model ID | Success (valid after ≤1 retry) | Valid JSON on first try | Avg first-token (ms) | Avg total latency (ms) | Tokens (12 tasks) | Cost (12 tasks) |\n" +
-    "|---|---|---|---|---|---|---|---|\n";
+    "| Model | Model ID | Success (valid after <=1 retry) | Valid JSON on first try | Avg first-token (ms) | Avg total latency (ms) | Tokens | Cost | 503/429 auto-retries | Tasks lost to API errors |\n" +
+    "|---|---|---|---|---|---|---|---|---|---|\n";
   return head + sums.map((s) =>
-    `| ${s.label} | \`${s.model}\` | ${s.success} | ${s.validFirst} | ${s.ttft} | ${s.latency} | ${s.tokens} | ${s.cost} |`
+    `| ${s.label} | \`${s.model}\` | ${s.success} | ${s.validFirst} | ${s.ttft} | ${s.latency} | ${s.tokens} | ${s.cost} | ${s.apiRetries} | ${s.apiErrors} |`
   ).join("\n");
 }
 
