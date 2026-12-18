@@ -83,6 +83,7 @@ async function translate() {
       return;
     }
     status.textContent = "";
+    stream.hidden = true; // the raw stream has done its job; show the parsed result
     $("translated").textContent = r.data.translation;
     $("pron").textContent = r.data.pronunciation ? `Pronunciation: ${r.data.pronunciation}` : "";
     $("example").textContent = r.data.example ? `Example: ${r.data.example}` : "";
