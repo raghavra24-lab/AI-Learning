@@ -43,3 +43,14 @@ back to the model. Run on 2026-12-18 from the benchmark page (`bench.html`).
 ## Reproduce
 Open the extension popup → Settings → **Open benchmark page**, enter prices, tick the two models,
 click **Run benchmark**, then **Copy Markdown**.
+
+## Follow-up: the Haiku Kannada failure (hypothesis, not yet re-measured)
+
+Haiku's one failure in both runs was a Kannada task. Likely cause: Kannada text uses many tokens, and the Claude call was capped at `max_tokens: 600`, so the JSON was cut off, and the retry hit the same cap. (Haiku also produced about 3x the output tokens of Flash-Lite in the table above.)
+
+Changes made, with tests in `extension/tests/llm.test.html`:
+- Claude `max_tokens` raised from 600 to 1500.
+- Truncation (`stop_reason: max_tokens` / Gemini `MAX_TOKENS`) is now detected; the retry message tells the model its output was cut off, and the benchmark log prints the failure reason.
+- The benchmark page has a "repeat the 12 tasks N times" option; results are pooled.
+
+TODO: rerun with 5 repeats and replace this note with measured numbers.

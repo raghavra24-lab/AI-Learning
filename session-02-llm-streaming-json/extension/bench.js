@@ -43,8 +43,8 @@ async function runVariant(id, s) {
         provider: v.api, thinking: v.thinking, model: s.models[id], key: s.keys[v.api],
         text, langName: LANGS[lang],
       });
-      rows.push({ ok: r.ok, firstTry: r.firstTry, ms: r.ms, ttft: r.ttft, inTok: r.inTok, outTok: r.outTok, attempts: r.attempts, netRetries: r.netRetries, apiError: false });
-      log(`${v.label} [${lang}] ${r.ok ? "ok" : "FAIL"} (${r.attempts} attempt, ${Math.round(r.ms)} ms${r.netRetries ? ", " + r.netRetries + " API retries" : ""})`);
+      rows.push({ error: r.error, truncated: r.truncated, ok: r.ok, firstTry: r.firstTry, ms: r.ms, ttft: r.ttft, inTok: r.inTok, outTok: r.outTok, attempts: r.attempts, netRetries: r.netRetries, apiError: false });
+      log(`${v.label} [${lang}] ${r.ok ? "ok" : "FAIL: " + r.error + (r.truncated ? " [truncated]" : "")} (${r.attempts} attempt, ${Math.round(r.ms)} ms${r.netRetries ? ", " + r.netRetries + " API retries" : ""})`);
     } catch (e) {
       rows.push({ ok: false, firstTry: false, ms: 0, ttft: 0, inTok: 0, outTok: 0, attempts: 0, netRetries: 0, apiError: true, error: e.message });
       log(`${v.label} [${lang}] ERROR ${e.message}`);
@@ -105,8 +105,13 @@ $("run").onclick = async () => {
   $("log").textContent = "";
   $("state").textContent = "Running…";
   const sums = [];
+  const runs = Math.max(1, Math.min(10, parseInt($("runs").value, 10) || 1));
   for (const id of chosen) {
-    const rows = await runVariant(id, s);
+    let rows = [];
+    for (let i = 1; i <= runs; i++) {
+      if (runs > 1) log(`--- ${VARIANTS[id].label}: run ${i}/${runs} ---`);
+      rows = rows.concat(await runVariant(id, s));   // pooled across runs
+    }
     sums.push(summarise(id, s.models[id], rows));
   }
   $("table").textContent = markdown(sums);

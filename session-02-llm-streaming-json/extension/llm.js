@@ -108,7 +108,7 @@ async function callWithBackoff(args, counter) {
 // One streamed call. messages: [{role:"user"|"assistant", content}]
 export async function callModel({ provider, model, key, messages, onDelta, thinking }) {
   const t0 = performance.now();
-  let ttft = null, text = "", inTok = 0, outTok = 0;
+  let ttft = null, text = "", inTok = 0, outTok = 0, truncated = false;
   const delta = (s) => {
     if (!s) return;
     if (ttft === null) ttft = performance.now() - t0;
@@ -125,13 +125,16 @@ export async function callModel({ provider, model, key, messages, onDelta, think
         "anthropic-version": "2023-06-01",
         "anthropic-dangerous-direct-browser-access": "true",
       },
-      body: JSON.stringify({ model, max_tokens: 600, stream: true, system: SYSTEM, messages }),
+      body: JSON.stringify({ model, max_tokens: 1500, stream: true, system: SYSTEM, messages }),
     });
     if (!r.ok) throw await httpError(r);
     for await (const ev of sse(r)) {
       if (ev.type === "message_start") inTok = ev.message?.usage?.input_tokens ?? inTok;
       else if (ev.type === "content_block_delta") delta(ev.delta?.text);
-      else if (ev.type === "message_delta") outTok = ev.usage?.output_tokens ?? outTok;
+      else if (ev.type === "message_delta") {
+        outTok = ev.usage?.output_tokens ?? outTok;
+        if (ev.delta?.stop_reason === "max_tokens") truncated = true;
+      }
     }
   } else {
     const r = await fetch(
@@ -157,13 +160,14 @@ export async function callModel({ provider, model, key, messages, onDelta, think
     if (!r.ok) throw await httpError(r);
     for await (const ev of sse(r)) {
       delta(ev.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join(""));
+      if (ev.candidates?.[0]?.finishReason === "MAX_TOKENS") truncated = true;
       if (ev.usageMetadata) {
         inTok = ev.usageMetadata.promptTokenCount ?? inTok;
         outTok = ev.usageMetadata.candidatesTokenCount ?? outTok;
       }
     }
   }
-  return { text, ttft, ms: performance.now() - t0, inTok, outTok };
+  return { text, ttft, ms: performance.now() - t0, inTok, outTok, truncated };
 }
 
 // ---- structured output with validate + one retry -------------------------
@@ -186,9 +190,11 @@ export async function translateStructured({ provider, model, key, text, langName
       data = extractJson(r.text);
       err = validate(data);
     } catch (e) {
-      err = `Reply was not valid JSON: ${e.message}`;
+      err = r.truncated
+        ? "Reply was cut off at the output-token limit, so the JSON is incomplete. Reply again with the same JSON, keeping every field as short as possible."
+        : `Reply was not valid JSON: ${e.message}`;
     }
-    const stats = { attempts: attempt, firstTry: attempt === 1, ms, ttft, inTok, outTok, netRetries: netRetries.n };
+    const stats = { truncated: !!r.truncated, attempts: attempt, firstTry: attempt === 1, ms, ttft, inTok, outTok, netRetries: netRetries.n };
     if (!err) return { ok: true, data, ...stats };
 
     lastErr = err;

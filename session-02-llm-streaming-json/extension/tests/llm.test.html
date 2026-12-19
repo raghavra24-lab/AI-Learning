@@ -118,5 +118,23 @@ function geminiStream(text) {
   await translateStructured({ provider: "gemini", model: "m", key: "k", text: "hi", langName: "German" });
   t("no thinkingConfig when not requested", body.generationConfig.thinkingConfig === undefined);
 }
+// 8) Truncated output (stop_reason max_tokens) is detected, reported to the model on retry, and Claude gets generous headroom
+{
+  let calls = 0, bodies = [];
+  const cut = JSON.stringify(good).slice(0, 40);
+  globalThis.fetch = async (url, init) => {
+    calls++; bodies.push(JSON.parse(init.body));
+    if (calls === 1) return sseResponse([
+      "data: " + JSON.stringify({ type: "message_start", message: { usage: { input_tokens: 50 } } }),
+      "data: " + JSON.stringify({ type: "content_block_delta", delta: { type: "text_delta", text: cut } }),
+      "data: " + JSON.stringify({ type: "message_delta", delta: { stop_reason: "max_tokens" }, usage: { output_tokens: 1500 } }),
+    ]);
+    return claudeStream(JSON.stringify(good));
+  };
+  const r = await translateStructured({ provider: "claude", model: "m", key: "k", text: "hi", langName: "Kannada" });
+  t("truncation -> retry recovers", r.ok && r.attempts === 2);
+  t("retry message says output was cut off", /cut off/.test(bodies[1].messages[2].content));
+  t("claude max_tokens >= 1500", bodies[0].max_tokens >= 1500);
+}
 document.getElementById("out").textContent = out.join("\n") + "\n\n" + (fails ? fails + " FAILED" : "ALL PASSED");
 </script>
