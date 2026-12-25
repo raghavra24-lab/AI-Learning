@@ -1,0 +1,66 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="out">running…</pre>
+<script type="module">
+import { evaluate } from "../calc.js";
+import { runAgent, toMarkdown } from "../agent.js";
+import { TOOLS, checkArgs } from "../tools.js";
+const out = []; let fails = 0;
+const t = (name, cond) => { out.push((cond ? "PASS " : "FAIL ") + name); if (!cond) fails++; };
+const throws = (f) => { try { f(); return false; } catch { return true; } };
+
+t("precedence", evaluate("2+3*4") === 14);
+t("power is right associative and binds over minus", evaluate("-2**2") === -4 && evaluate("2^3^2") === 512);
+t("math. prefix and functions", evaluate("2**10 + math.sqrt(144)") === 1036);
+t("fibonacci exponentials", Math.abs(evaluate("sum(exp(1),exp(1),exp(2),exp(3),exp(5),exp(8))") - 3162.282303) < 1e-5);
+t("no code execution", ["alert(1)", "constructor", "a=1", "1;2", "this", "__proto__"].every((x) => throws(() => evaluate(x))));
+t("bad syntax and infinity rejected", throws(() => evaluate("2 +")) && throws(() => evaluate("1/0")));
+t("checkArgs teaches", /Missing/.test(checkArgs("get_weather", {})) && /Unexpected/.test(checkArgs("get_weather", { city: "x", units: "F" })) && checkArgs("list_vocab", {}) === null);
+
+let vocab = [];
+const ctx = {
+  getVocab: async () => vocab, setVocab: async (v) => { vocab = v; },
+  translate: async () => ({ translation: "ಶುಭೋದಯ", pronunciation: "shubhodaya" }),
+  fetch: async (url) => new Response(JSON.stringify(url.includes("geocoding")
+    ? { results: [{ name: "Hyderabad", country: "India", latitude: 17.4, longitude: 78.5 }] }
+    : { current: { temperature_2m: 27.5, wind_speed_10m: 9, time: "t" } })),
+};
+const script = (replies, seen = []) => async (system, messages) => { seen.push(messages); return replies[seen.length - 1]; };
+const call = (tool_name, tool_arguments) => JSON.stringify({ thought: "why", tool_name, tool_arguments });
+
+{
+  const seen = [], events = [];
+  const r = await runAgent({ query: "q", ctx, onEvent: (e) => events.push(e), llm: script([
+    call("translate_text", { text: "good morning", language: "kannada" }),
+    call("save_vocab", { source: "good morning", translation: "ಶುಭೋದಯ", language: "Kannada" }),
+    "```json\n" + call("get_weather", { city: "Hyderabad" }) + "\n```",
+    JSON.stringify({ answer: "done" }),
+  ], seen) });
+  t("multi-step run ends with the answer", r.answer === "done" && seen.length === 4);
+  t("each call carries all past messages", seen.map((m) => m.length).join() === "1,3,5,7");
+  t("tool results are fed back", /TOOL RESULT \(get_weather\).*27.5/.test(seen[3].at(-1).content));
+  t("approved write saved", vocab.length === 1 && vocab[0].lang === "kn");
+  t("log lists calls and answer", /get_weather/.test(toMarkdown(events, "m")) && /Final answer:\*\* done/.test(toMarkdown(events, "m")));
+}
+{
+  vocab = [];
+  const seen = [];
+  await runAgent({ query: "q", ctx, approve: async () => false, llm: script([
+    call("save_vocab", { source: "a", translation: "b", language: "German" }), JSON.stringify({ answer: "ok" })], seen) });
+  t("denied write is not run", vocab.length === 0 && /declined/.test(seen[1].at(-1).content));
+}
+{
+  const seen = [];
+  const r = await runAgent({ query: "q", ctx, llm: script([
+    "not json", JSON.stringify({ thought: "hmm" }), call("calculator", {}), call("calculate", {}), call("calculate", { expression: "2+" }),
+    JSON.stringify({ answer: "recovered" })], seen) });
+  const fed = seen.at(-1).map((m) => m.content).join("\n");
+  t("recovers from bad JSON, no keys, unknown tool, bad args, tool error",
+    r.answer === "recovered" && /not valid JSON/.test(fed) && /needs either/.test(fed) && /Unknown tool/.test(fed) && /Missing/.test(fed) && /ended too early/.test(fed));
+}
+{
+  let n = 0;
+  const r = await runAgent({ query: "q", ctx, llm: async () => { n++; return call("list_vocab", {}); } });
+  t("iteration limit", r.answer === null && n === 8);
+}
+t("at least 3 tools", Object.keys(TOOLS).length >= 3);
+document.getElementById("out").textContent = out.join("\n") + "\n\n" + (fails ? fails + " FAILED" : "ALL PASSED");
+</script>

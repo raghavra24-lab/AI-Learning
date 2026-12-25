@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Translate &amp; Learn Agent</title>
+  <link rel="stylesheet" href="agent.css">
+</head>
+<body>
+  <h1>Translate &amp; Learn Agent</h1>
+  <p class="muted">The model picks a tool, the extension runs it, and the result goes back until there is an answer.</p>
+  <div id="examples" class="row"></div>
+  <textarea id="query" rows="3" placeholder="Ask for something that needs tools"></textarea>
+  <div class="row">
+    <label for="provider">Model</label>
+    <select id="provider"></select>
+    <button id="run">Run agent</button>
+    <button id="stop" class="plain" disabled>Stop</button>
+    <button id="copy" class="plain" disabled>Copy log</button>
+  </div>
+  <div id="status" role="status"></div>
+  <div id="trace" aria-live="polite"></div>
+  <script type="module" src="agent-ui.js"></script>
+</body>
+</html>

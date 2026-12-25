@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <h1>Translate &amp; Learn</h1>
+  <a href="agent.html" target="_blank">Open the agent →</a>
+
+  <div class="row">
+    <div>
+      <label for="provider">Model</label>
+      <select id="provider">
+        <option value="gemini_flash">Gemini Flash</option>
+        <option value="gemini_lite">Gemini Flash-Lite</option>
+        <option value="claude">Claude Haiku</option>
+      </select>
+    </div>
+    <div>
+      <label for="lang">Translate to</label>
+      <select id="lang"></select>
+    </div>
+  </div>
+
+  <label for="source">Text (auto-filled from your selection)</label>
+  <textarea id="source" rows="3" placeholder="Select text on the page, then open this popup, or type here"></textarea>
+
+  <button id="translate">Translate</button>
+
+  <pre id="stream" class="stream" hidden></pre>
+
+  <div id="result" class="result" hidden>
+    <div id="translated" class="big"></div>
+    <div id="pron" class="muted"></div>
+    <div id="example" class="muted"></div>
+    <div id="meta" class="meta"></div>
+    <button id="save" class="secondary">Save to vocabulary</button>
+  </div>
+  <div id="status" class="status"></div>
+
+  <details id="settings">
+    <summary>Settings (API keys &amp; models)</summary>
+    <label for="geminiKey">Google AI (Gemini) API key</label>
+    <input id="geminiKey" type="password" placeholder="AIza..." autocomplete="off">
+    <label for="m_gemini_flash">Gemini Flash model ID</label>
+    <input id="m_gemini_flash" type="text">
+    <label for="m_gemini_lite">Gemini Flash-Lite model ID</label>
+    <input id="m_gemini_lite" type="text">
+    <label for="claudeKey">Anthropic API key (optional)</label>
+    <input id="claudeKey" type="password" placeholder="sk-ant-..." autocomplete="off">
+    <label for="m_claude">Claude model ID</label>
+    <input id="m_claude" type="text">
+    <button id="saveSettings" class="secondary">Save settings</button>
+    <p class="muted small">Keys stay in this browser's local extension storage and are only sent to the model provider you pick.</p>
+  </details>
+
+  <h2>My vocabulary <button id="clear" class="link">clear all</button></h2>
+  <ul id="vocab"></ul>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

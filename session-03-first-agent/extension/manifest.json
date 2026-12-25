@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Translate & Learn Agent",
+  "version": "3.0.0",
+  "description": "An agent that calculates, checks live weather, translates and saves vocabulary, showing every tool call.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": [
+    "https://api.anthropic.com/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://geocoding-api.open-meteo.com/*",
+    "https://api.open-meteo.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Translate & Learn Agent"
+  }
+}
