@@ -9,3 +9,6 @@ node_modules/
 # screen recordings / videos
 *.mov
 *.mp4
+
+# local recordings (video and voice)
+session-*/media/
