@@ -2,6 +2,8 @@
 
 The Session 2 extension, turned into an agent: the model is called in a loop, picks a tool, the extension runs it, and the result goes back with the whole history until there is a final answer.
 
+Demo video: https://youtu.be/CeqDA_n40uM (no voiceover)
+
 ## Tools
 
 | Tool | What it does | Why the LLM alone is not enough |
