@@ -31,8 +31,8 @@ export const TOOLS = {
       const geo = await get(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(city)}`);
       const p = geo.results?.[0];
       if (!p) throw new Error(`No city called "${city}" found. Send only the city name, without state or country.`);
-      const w = await get(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,wind_speed_10m`);
-      return { city: p.name, country: p.country, temperature_c: w.current.temperature_2m, wind_kmh: w.current.wind_speed_10m, observed_at: w.current.time };
+      const w = await get(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,wind_speed_10m&timezone=auto`);
+      return { city: p.name, country: p.country, temperature_c: w.current.temperature_2m, wind_kmh: w.current.wind_speed_10m, observed_at_local: w.current.time, timezone: w.timezone };
     },
   },
   translate_text: {
