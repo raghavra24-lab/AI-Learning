@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Agent evaluation</title>
+  <link rel="stylesheet" href="agent.css">
+</head>
+<body>
+  <h1>Agent evaluation</h1>
+  <p class="muted">Runs 16 fixed tasks through the real agent loop on each ticked model. Saves go to a temporary list, so your vocabulary is not changed. Prices are USD per million tokens (input, output) as used in Session 2; check them.</p>
+  <div id="models"></div>
+  <div class="row">
+    <button id="run">Run evaluation</button>
+    <button id="stop" class="plain" disabled>Stop</button>
+    <button id="copy" class="plain" disabled>Copy results</button>
+  </div>
+  <div id="status" role="status"></div>
+  <div id="trace"></div>
+  <pre id="table" style="white-space:pre-wrap"></pre>
+  <script type="module" src="eval-ui.js"></script>
+</body>
+</html>

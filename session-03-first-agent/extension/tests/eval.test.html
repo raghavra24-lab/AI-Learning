@@ -1,0 +1,37 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="out">running…</pre>
+<script type="module">
+import { TASKS, SEED, runTask, toMarkdown } from "../eval.js";
+import { evaluate } from "../calc.js";
+const out = []; let fails = 0;
+const t = (name, cond) => { out.push((cond ? "PASS " : "FAIL ") + name); if (!cond) fails++; };
+const task = (id) => TASKS.find((x) => x.id === id);
+const fetch = async (url) => new Response(JSON.stringify(url.includes("geocoding")
+  ? { results: [{ name: "X", country: "Y", latitude: 1, longitude: 2 }] }
+  : { current: { temperature_2m: 10, wind_speed_10m: 1, time: "t" }, timezone: "UTC" }));
+const translate = async (_t, lang) => ({ translation: lang === "Spanish" ? "libro" : "x", pronunciation: "" });
+const script = (...replies) => { let i = 0; return async () => JSON.stringify(replies[i++]); };
+const call = (tool_name, tool_arguments) => ({ tool_name, tool_arguments });
+const run = (id, ...replies) => runTask(task(id), { llm: script(...replies), translate, fetch });
+
+t("16 tasks, unique ids", TASKS.length === 16 && new Set(TASKS.map((x) => x.id)).size === 16);
+t("expected numbers are right",
+  Math.abs(evaluate("2**17+sqrt(1764)") - 131114) < 1e-9 && evaluate("4839*7213") === 34903707 &&
+  Math.abs(evaluate("3845.5*1.125/7") - 618.03) < 0.02 && evaluate("sum(4,9,25,49,121,169,289,361,529,841)") === 2397 &&
+  Math.abs(evaluate("log10(5000)+e^3") - 23.7845) < 0.001);
+let r = await run("multiply", call("calculate", { expression: "4839*7213" }), { answer: "It is 34,903,707." });
+t("correct run scores both, commas handled", r.toolsOk && r.answerOk && r.calls === 2);
+r = await run("multiply", { answer: "34903707" });
+t("answering without the tool fails tools only", !r.toolsOk && r.answerOk);
+r = await run("multiply", call("calculate", { expression: "1+1" }), { answer: "2" });
+t("wrong answer fails", r.toolsOk && !r.answerOk);
+r = await run("no-tool", call("list_vocab", {}), { answer: "Paris" });
+t("needless tool call fails", !r.toolsOk);
+r = await run("fahrenheit", call("get_weather", { city: "London" }), call("calculate", { expression: "10*9/5+32" }), { answer: "50 F" });
+t("weather check uses the tool's value", r.toolsOk && r.answerOk);
+r = await run("translate-save", call("translate_text", { text: "book", language: "Spanish" }), call("save_vocab", { source: "book", translation: "libro", language: "Spanish" }), { answer: "saved" });
+t("save is checked, seed list untouched", r.toolsOk && r.answerOk && SEED.length === 1);
+const bad = await runTask(task("multiply"), { llm: async () => { throw new Error("HTTP 500"); }, translate, fetch });
+const md = toMarkdown([{ model: "m", rows: [{ ...r, ms: 1000, inTok: 100, outTok: 10 }, bad] }], { m: [1, 1] });
+t("API errors counted apart", /\| 1\/1 \| 1\/1 \| 1\/1 \|/.test(md) && /1\/2 \|/.test(md) && /API error/.test(md));
+document.getElementById("out").textContent = out.join("\n") + "\n\n" + (fails ? fails + " FAILED" : "ALL PASSED");
+</script>

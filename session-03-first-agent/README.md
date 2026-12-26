@@ -4,6 +4,8 @@ The Session 2 extension, turned into an agent: the model is called in a loop, pi
 
 Demo video: https://youtu.be/CeqDA_n40uM (no voiceover)
 
+Evaluation: 16 tasks on Claude Haiku and Gemini Flash-Lite, see [EVALUATION.md](EVALUATION.md).
+
 ## Tools
 
 | Tool | What it does | Why the LLM alone is not enough |
